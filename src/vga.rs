@@ -42,3 +42,51 @@ pub struct Writer {
     color: ColorCode,
     buffer: &'static mut Buffer,
 }
+
+impl Writer {
+    pub fn write_byte(&mut self, byte: u8) {
+        match byte {
+            b'\n' => self.new_line(),
+            byte => {
+                if self.col >= WIDTH {
+                    self.new_line();
+                }
+                self.buffer.chars[HEIGHT - 1][self.col].write(ScreenChar {
+                    ascii: byte,
+                    color: self.color,
+                });
+                self.col += 1;
+            }
+        }
+    }
+
+    fn new_line(&mut self) {
+        for row in 1..HEIGHT {
+            for col in 0..WIDTH {
+                let c = self.buffer.chars[row][col].read();
+                self.buffer.chars[row - 1][col].write(c);
+            }
+        }
+        self.clear_row(HEIGHT - 1);
+        self.col = 0;
+    }
+
+    fn clear_row(&mut self, row: usize) {
+        let blank = ScreenChar { ascii: b' ', color: self.color };
+        for col in 0..WIDTH {
+            self.buffer.chars[row][col].write(blank);
+        }
+    }
+}
+
+impl fmt::Write for Writer {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        for b in s.bytes() {
+            match b {
+                0x20..=0x7e | b'\n' => self.write_byte(b),
+                _ => self.write_byte(0xfe),
+            }
+        }
+        Ok(())
+    }
+}
